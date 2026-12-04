@@ -1,129 +1,58 @@
+
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+
+import authRoutes from './routes/authRoutes.js';
+import userRoutes from './routes/userRoutes.js';
+import schemeRoutes from './routes/schemeRoutes.js';
+
+dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Connect to MongoDB
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/e_info_db';
-
-mongoose
-  .connect(MONGO_URI)
-  .then(() => console.log('MongoDB connected successfully'))
-  .catch((err) => console.error('MongoDB connection error:', err));
-
+// Middleware
 app.use(cors());
 app.use(express.json());
 
-// -------------------------------------------------------------
-// MONGOOSE SCHEMAS & MODELS
-// -------------------------------------------------------------
-
-const UserSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    password: { type: String, required: true },
-    phone: { type: String, default: '' },
-    userType: {
-      type: String,
-      enum: ['Student', 'Farmer', 'Business', 'Senior Citizen', 'Disabled Citizen', 'General'],
-      default: 'General'
-    },
-    state: { type: String, default: '' },
-    categoryDetails: {
-      institution: { type: String, default: '' },
-      educationLevel: { type: String, default: '' },
-      landSizeInAcres: { type: Number, default: 0 },
-      cropTypes: [{ type: String }],
-      companyName: { type: String, default: '' },
-      registrationNumber: { type: String, default: '' },
-      disabilityType: { type: String, default: '' },
-      disabilityPercentage: { type: Number, default: 0 },
-      age: { type: Number, default: 0 }
-    }
-  },
-  { timestamps: true }
-);
-
-const SchemeSchema = new mongoose.Schema(
-  {
-    title: { type: String, required: true },
-    categoryKey: { type: String, required: true, index: true },
-    description: { type: String, required: true },
-    eligibility: { type: String, required: true },
-    benefits: { type: String, default: '' },
-    isActive: { type: Boolean, default: true }
-  },
-  { timestamps: true }
-);
-
-const User = mongoose.model('User', UserSchema);
-const Scheme = mongoose.model('Scheme', SchemeSchema);
-
-// -------------------------------------------------------------
-// API ROUTES
-// -------------------------------------------------------------
-
-// Root Endpoint
+// Root endpoint
 app.get('/', (req, res) => {
-  res.send({ status: 'success', message: 'E-Info Backend API is running' });
+  res.json({
+    success: true,
+    message: 'E-INFO Backend API is running'
+  });
 });
 
-// Fetch Schemes by Subpage Category
-app.get('/api/schemes/:category', async (req, res) => {
-  try {
-    const category = req.params.category.toLowerCase();
-    const schemes = await Scheme.find({ categoryKey: category, isActive: true });
-    res.json({ success: true, category, data: schemes });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
+// API Routes
+app.use('/api', authRoutes);
+app.use('/api', userRoutes);
+app.use('/api/schemes', schemeRoutes);
+
+// Handle unknown routes
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: 'API endpoint not found'
+  });
 });
 
-// User Registration Route
-app.post('/api/register', async (req, res) => {
+// Connect database and start server
+const startServer = async () => {
   try {
-    const { name, email, password, userType, phone, state, categoryDetails } = req.body;
+    await mongoose.connect(process.env.MONGO_URI);
 
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(400).json({ success: false, message: 'Email already registered' });
-    }
+    console.log('MongoDB connected successfully');
 
-    const newUser = new User({
-      name,
-      email,
-      password,
-      userType,
-      phone,
-      state,
-      categoryDetails
+    app.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
     });
 
-    await newUser.save();
-    res.status(201).json({ success: true, message: 'Registration successful', user: newUser });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Server startup failed:', error.message);
+    process.exit(1);
   }
-});
+};
 
-// User Login Route
-app.post('/api/login', async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email, password });
-
-    if (!user) {
-      return res.status(401).json({ success: false, message: 'Invalid credentials' });
-    }
-
-    res.json({ success: true, message: 'Login successful', user });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+startServer();
