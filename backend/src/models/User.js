@@ -1,12 +1,15 @@
+
 import mongoose from 'mongoose';
 
 const UserSchema = new mongoose.Schema(
   {
+    // Basic user information
     name: {
       type: String,
       required: [true, 'Name is required'],
       trim: true
     },
+
     email: {
       type: String,
       required: [true, 'Email is required'],
@@ -14,16 +17,19 @@ const UserSchema = new mongoose.Schema(
       lowercase: true,
       trim: true
     },
+
     password: {
       type: String,
       required: [true, 'Password is required']
     },
+
     phone: {
       type: String,
       trim: true,
       default: ''
     },
-    // Main User Category matching your subpages
+
+    // User category
     userType: {
       type: String,
       required: true,
@@ -37,53 +43,111 @@ const UserSchema = new mongoose.Schema(
       ],
       default: 'General'
     },
+
+    // User role for authorization
+    role: {
+      type: String,
+      enum: ['user', 'admin'],
+      default: 'user'
+    },
+
     state: {
       type: String,
       default: ''
     },
-    // Category-specific details stored cleanly as a flexible sub-document
+
+    // Category-specific user information
     categoryDetails: {
-      // For Students
-      institution: { type: String, default: '' },
-      educationLevel: { type: String, default: '' },
+      // Student details
+      institution: {
+        type: String,
+        default: ''
+      },
 
-      // For Farmers
-      landSizeInAcres: { type: Number, default: 0 },
-      cropTypes: [{ type: String }],
+      educationLevel: {
+        type: String,
+        default: ''
+      },
 
-      // For Business
-      companyName: { type: String, default: '' },
-      registrationNumber: { type: String, default: '' },
+      // Farmer details
+      landSizeInAcres: {
+        type: Number,
+        default: 0,
+        min: 0
+      },
 
-      // For Disabled Citizens
-      disabilityType: { type: String, default: '' },
-      disabilityPercentage: { type: Number, default: 0 },
+      cropTypes: [
+        {
+          type: String,
+          trim: true
+        }
+      ],
 
-      // For Senior Citizens
-      age: { type: Number, default: 0 }
+      // Business details
+      companyName: {
+        type: String,
+        default: ''
+      },
+
+      registrationNumber: {
+        type: String,
+        default: ''
+      },
+
+      // Disabled citizen details
+      disabilityType: {
+        type: String,
+        default: ''
+      },
+
+      disabilityPercentage: {
+        type: Number,
+        default: 0,
+        min: 0,
+        max: 100
+      },
+
+      // Senior citizen details
+      age: {
+        type: Number,
+        default: 0,
+        min: 0
+      }
     },
-    // Tracking scheme applications for user profiles
+
+    // Track government scheme applications
     appliedSchemes: [
       {
         schemeId: {
           type: mongoose.Schema.Types.ObjectId,
-          ref: 'Scheme'
+          ref: 'Scheme',
+          required: true
         },
+
         appliedAt: {
           type: Date,
           default: Date.now
         },
+
         status: {
           type: String,
-          enum: ['Pending', 'Approved', 'Rejected'],
+          enum: [
+            'Pending',
+            'Approved',
+            'Rejected'
+          ],
           default: 'Pending'
         }
       }
     ]
   },
+
   {
-    timestamps: true // Automatically generates createdAt & updatedAt
+    timestamps: true
   }
 );
 
-export default mongoose.model('User', UserSchema);
+// Create User model
+const User = mongoose.model('User', UserSchema);
+
+export default User;
